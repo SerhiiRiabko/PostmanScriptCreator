@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Postman Script Creator</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0f0f1a;color:#e2e8f0;min-height:100vh}
+  header{background:linear-gradient(135deg,#ff6b35,#f7931e);padding:20px 32px;display:flex;align-items:center;gap:16px}
+  header h1{font-size:1.5rem;font-weight:700;color:#fff}
+  header p{color:rgba(255,255,255,0.85);font-size:0.9rem;margin-top:2px}
+  .logo{font-size:2rem}
+  main{max-width:900px;margin:0 auto;padding:32px 20px}
+  .card{background:#1a1a2e;border:1px solid #2d2d4e;border-radius:12px;padding:24px;margin-bottom:20px}
+  .card h2{font-size:1rem;font-weight:600;color:#a78bfa;margin-bottom:16px;text-transform:uppercase;letter-spacing:.05em}
+  .drop-zone{border:2px dashed #4c4c7a;border-radius:10px;padding:40px;text-align:center;cursor:pointer;transition:all .2s}
+  .drop-zone:hover,.drop-zone.drag-over{border-color:#f7931e;background:rgba(247,147,30,0.05)}
+  .drop-zone .icon{font-size:3rem;margin-bottom:12px}
+  .drop-zone p{color:#94a3b8;font-size:0.9rem}
+  .drop-zone p strong{color:#e2e8f0}
+  input[type=file]{display:none}
+  .request-list{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto}
+  .request-item{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#0f0f1a;border-radius:8px;cursor:pointer;border:1px solid transparent;transition:all .15s}
+  .request-item:hover{border-color:#4c4c7a}
+  .request-item.selected{border-color:#f7931e;background:rgba(247,147,30,0.08)}
+  .method{font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:4px;min-width:52px;text-align:center}
+  .method.GET{background:#0d9488;color:#fff}
+  .method.POST{background:#7c3aed;color:#fff}
+  .method.PUT{background:#d97706;color:#fff}
+  .method.DELETE{background:#dc2626;color:#fff}
+  .method.PATCH{background:#0891b2;color:#fff}
+  .req-name{flex:1;font-size:0.9rem}
+  .req-url{font-size:0.75rem;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:300px}
+  .options{display:flex;gap:24px;flex-wrap:wrap}
+  .toggle{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+  .toggle input{width:16px;height:16px;accent-color:#f7931e;cursor:pointer}
+  .toggle span{font-size:0.9rem;color:#cbd5e1}
+  textarea{width:100%;background:#0f0f1a;border:1px solid #2d2d4e;border-radius:8px;padding:10px;color:#e2e8f0;font-size:0.85rem;resize:vertical;min-height:60px;font-family:inherit}
+  textarea:focus{outline:none;border-color:#f7931e}
+  .btn{padding:12px 28px;border-radius:8px;border:none;cursor:pointer;font-size:1rem;font-weight:600;transition:all .2s}
+  .btn-primary{background:linear-gradient(135deg,#ff6b35,#f7931e);color:#fff}
+  .btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(247,147,30,0.4)}
+  .btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+  .btn-secondary{background:#2d2d4e;color:#e2e8f0}
+  .btn-secondary:hover{background:#3d3d6e}
+  .progress-list{display:flex;flex-direction:column;gap:6px}
+  .progress-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;font-size:0.85rem}
+  .progress-item.ok{background:rgba(16,185,129,0.1);color:#34d399}
+  .progress-item.error{background:rgba(239,68,68,0.1);color:#f87171}
+  .progress-item.loading{background:rgba(99,102,241,0.1);color:#818cf8}
+  .actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  #select-all-btn{font-size:0.8rem;padding:6px 14px;background:#2d2d4e;color:#a78bfa;border:none;border-radius:6px;cursor:pointer}
+  #select-all-btn:hover{background:#3d3d6e}
+  .hidden{display:none}
+  .spinner{display:inline-block;width:16px;height:16px;border:2px solid #f7931e;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">📮</span>
+  <div>
+    <h1>Postman Script Creator</h1>
+    <p>AI-powered pre-request &amp; test script generator for Postman collections</p>
+  </div>
+</header>
+<main>
+  <!-- Step 1: Upload -->
+  <div class="card" id="step-upload">
+    <h2>1. Upload Postman Collection</h2>
+    <div class="drop-zone" id="drop-zone">
+      <div class="icon">📁</div>
+      <p><strong>Drop your collection.json here</strong></p>
+      <p>or click to browse</p>
+    </div>
+    <input type="file" id="file-input" accept=".json"/>
+  </div>
+
+  <!-- Step 2: Select Requests -->
+  <div class="card hidden" id="step-requests">
+    <h2>2. Select Requests</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <span id="collection-name" style="color:#a78bfa;font-size:0.95rem"></span>
+      <button id="select-all-btn">Select All</button>
+    </div>
+    <div class="request-list" id="request-list"></div>
+  </div>
+
+  <!-- Step 3: Options -->
+  <div class="card hidden" id="step-options">
+    <h2>3. Options</h2>
+    <div class="options" style="margin-bottom:16px">
+      <label class="toggle"><input type="checkbox" id="opt-prerequest" checked/><span>Generate Pre-request Scripts</span></label>
+      <label class="toggle"><input type="checkbox" id="opt-tests" checked/><span>Generate Test Scripts</span></label>
+    </div>
+    <label style="display:block;margin-bottom:6px;font-size:0.85rem;color:#94a3b8">Extra instructions (optional):</label>
+    <textarea id="extra-instructions" placeholder="e.g. Use OAuth2 token from {{access_token}}. Check that user.id is a number."></textarea>
+  </div>
+
+  <!-- Generate button -->
+  <div class="actions hidden" id="step-generate">
+    <button class="btn btn-primary" id="generate-btn">⚡ Generate Scripts</button>
+    <span id="generate-status" style="color:#94a3b8;font-size:0.85rem"></span>
+  </div>
+
+  <!-- Step 4: Results -->
+  <div class="card hidden" id="step-results">
+    <h2>4. Results</h2>
+    <div class="progress-list" id="progress-list"></div>
+    <div style="margin-top:20px;display:flex;gap:12px">
+      <button class="btn btn-primary" id="download-btn">⬇️ Download Updated Collection</button>
+      <button class="btn btn-secondary" id="reset-btn">🔄 Start Over</button>
+    </div>
+  </div>
+</main>
+
+<script>
+let collectionFile = null;
+let collectionData = null;
+let selectedIds    = new Set();
+let allRequests    = [];
+let resultCollection = null;
+
+// Drop zone
+const dropZone  = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', () => handleFile(fileInput.files[0]));
+
+async function handleFile(file) {
+  if (!file) return;
+  collectionFile = file;
+  const fd = new FormData();
+  fd.append('collection', file);
+
+  try {
+    const resp = await fetch('/api/parse', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (data.error) { alert('Error: ' + data.error); return; }
+    collectionData = data;
+    allRequests = data.requests;
+    renderRequests(data);
+    show('step-requests');
+    show('step-options');
+    show('step-generate');
+  } catch (e) { alert('Failed to parse: ' + e.message); }
+}
+
+function renderRequests(data) {
+  document.getElementById('collection-name').textContent = data.name;
+  const list = document.getElementById('request-list');
+  list.innerHTML = '';
+  for (const req of data.requests) {
+    const el = document.createElement('div');
+    el.className = 'request-item';
+    el.dataset.id = req.id;
+    el.innerHTML =
+      `<span class="method ${req.method}">${req.method}</span>` +
+      `<div style="flex:1;min-width:0"><div class="req-name">${req.name}</div><div class="req-url">${req.url}</div></div>`;
+    el.addEventListener('click', () => toggleRequest(req.id, el));
+    list.appendChild(el);
+  }
+}
+
+function toggleRequest(id, el) {
+  if (selectedIds.has(id)) { selectedIds.delete(id); el.classList.remove('selected'); }
+  else { selectedIds.add(id); el.classList.add('selected'); }
+}
+
+document.getElementById('select-all-btn').addEventListener('click', () => {
+  const allSelected = selectedIds.size === allRequests.length;
+  selectedIds.clear();
+  document.querySelectorAll('.request-item').forEach(el => {
+    el.classList.remove('selected');
+    if (!allSelected) { selectedIds.add(el.dataset.id); el.classList.add('selected'); }
+  });
+  document.getElementById('select-all-btn').textContent = allSelected ? 'Select All' : 'Deselect All';
+});
+
+document.getElementById('generate-btn').addEventListener('click', generate);
+
+async function generate() {
+  const btn = document.getElementById('generate-btn');
+  const status = document.getElementById('generate-status');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Generating...';
+  status.textContent = '';
+
+  const fd = new FormData();
+  fd.append('collection', collectionFile);
+  fd.append('selectedIds', JSON.stringify([...selectedIds]));
+  fd.append('generatePreRequest', document.getElementById('opt-prerequest').checked);
+  fd.append('generateTests', document.getElementById('opt-tests').checked);
+  fd.append('extraInstructions', document.getElementById('extra-instructions').value);
+
+  try {
+    const resp = await fetch('/api/generate', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (data.error) { alert('Error: ' + data.error); return; }
+
+    resultCollection = data.collection;
+    renderProgress(data.progress);
+    show('step-results');
+    status.textContent = `Done: ${data.progress.filter(p=>p.status==='ok').length}/${data.progress.length} requests`;
+  } catch (e) { alert('Generation failed: ' + e.message); }
+  finally { btn.disabled = false; btn.textContent = '⚡ Generate Scripts'; }
+}
+
+function renderProgress(progress) {
+  const list = document.getElementById('progress-list');
+  list.innerHTML = '';
+  for (const p of progress) {
+    const el = document.createElement('div');
+    el.className = 'progress-item ' + p.status;
+    el.textContent = (p.status === 'ok' ? '✅ ' : '❌ ') + p.name + (p.error ? ' — ' + p.error : '');
+    list.appendChild(el);
+  }
+}
+
+document.getElementById('download-btn').addEventListener('click', () => {
+  if (!resultCollection) return;
+  const blob = new Blob([JSON.stringify(resultCollection, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (collectionData?.name || 'collection') + '_with_scripts.json';
+  a.click();
+});
+
+document.getElementById('reset-btn').addEventListener('click', () => location.reload());
+
+function show(id) { document.getElementById(id).classList.remove('hidden'); }
+</script>
+</body>
+</html>
