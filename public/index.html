@@ -1,239 +1,506 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="uk">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Postman Script Creator</title>
 <style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0f0f1a;color:#e2e8f0;min-height:100vh}
-  header{background:linear-gradient(135deg,#ff6b35,#f7931e);padding:20px 32px;display:flex;align-items:center;gap:16px}
-  header h1{font-size:1.5rem;font-weight:700;color:#fff}
-  header p{color:rgba(255,255,255,0.85);font-size:0.9rem;margin-top:2px}
-  .logo{font-size:2rem}
-  main{max-width:900px;margin:0 auto;padding:32px 20px}
-  .card{background:#1a1a2e;border:1px solid #2d2d4e;border-radius:12px;padding:24px;margin-bottom:20px}
-  .card h2{font-size:1rem;font-weight:600;color:#a78bfa;margin-bottom:16px;text-transform:uppercase;letter-spacing:.05em}
-  .drop-zone{border:2px dashed #4c4c7a;border-radius:10px;padding:40px;text-align:center;cursor:pointer;transition:all .2s}
-  .drop-zone:hover,.drop-zone.drag-over{border-color:#f7931e;background:rgba(247,147,30,0.05)}
-  .drop-zone .icon{font-size:3rem;margin-bottom:12px}
-  .drop-zone p{color:#94a3b8;font-size:0.9rem}
-  .drop-zone p strong{color:#e2e8f0}
-  input[type=file]{display:none}
-  .request-list{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto}
-  .request-item{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#0f0f1a;border-radius:8px;cursor:pointer;border:1px solid transparent;transition:all .15s}
-  .request-item:hover{border-color:#4c4c7a}
-  .request-item.selected{border-color:#f7931e;background:rgba(247,147,30,0.08)}
-  .method{font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:4px;min-width:52px;text-align:center}
-  .method.GET{background:#0d9488;color:#fff}
-  .method.POST{background:#7c3aed;color:#fff}
-  .method.PUT{background:#d97706;color:#fff}
-  .method.DELETE{background:#dc2626;color:#fff}
-  .method.PATCH{background:#0891b2;color:#fff}
-  .req-name{flex:1;font-size:0.9rem}
-  .req-url{font-size:0.75rem;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:300px}
-  .options{display:flex;gap:24px;flex-wrap:wrap}
-  .toggle{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
-  .toggle input{width:16px;height:16px;accent-color:#f7931e;cursor:pointer}
-  .toggle span{font-size:0.9rem;color:#cbd5e1}
-  textarea{width:100%;background:#0f0f1a;border:1px solid #2d2d4e;border-radius:8px;padding:10px;color:#e2e8f0;font-size:0.85rem;resize:vertical;min-height:60px;font-family:inherit}
-  textarea:focus{outline:none;border-color:#f7931e}
-  .btn{padding:12px 28px;border-radius:8px;border:none;cursor:pointer;font-size:1rem;font-weight:600;transition:all .2s}
-  .btn-primary{background:linear-gradient(135deg,#ff6b35,#f7931e);color:#fff}
-  .btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(247,147,30,0.4)}
-  .btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
-  .btn-secondary{background:#2d2d4e;color:#e2e8f0}
-  .btn-secondary:hover{background:#3d3d6e}
-  .progress-list{display:flex;flex-direction:column;gap:6px}
-  .progress-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;font-size:0.85rem}
-  .progress-item.ok{background:rgba(16,185,129,0.1);color:#34d399}
-  .progress-item.error{background:rgba(239,68,68,0.1);color:#f87171}
-  .progress-item.loading{background:rgba(99,102,241,0.1);color:#818cf8}
-  .actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-  #select-all-btn{font-size:0.8rem;padding:6px 14px;background:#2d2d4e;color:#a78bfa;border:none;border-radius:6px;cursor:pointer}
-  #select-all-btn:hover{background:#3d3d6e}
-  .hidden{display:none}
-  .spinner{display:inline-block;width:16px;height:16px;border:2px solid #f7931e;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
-  @keyframes spin{to{transform:rotate(360deg)}}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f0f1a;--bg2:#1a1a2e;--bg3:#12122a;
+  --border:#2d2d4e;--border2:#3d3d6e;
+  --accent:#f7931e;--accent2:#ff6b35;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --purple:#a78bfa;--green:#34d399;--red:#f87171;--blue:#60a5fa;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* HEADER */
+header{background:linear-gradient(135deg,#ff6b35,#f7931e);padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.header-left{display:flex;align-items:center;gap:12px}
+.header-left h1{font-size:1.1rem;font-weight:700;color:#fff}
+.logo{font-size:1.5rem}
+.btn-collections{background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.4);color:#fff;padding:6px 16px;border-radius:20px;cursor:pointer;font-size:0.85rem;font-weight:600;transition:background .2s}
+.btn-collections:hover{background:rgba(255,255,255,0.3)}
+
+/* WORKSPACE */
+.workspace{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;padding:14px;min-height:0}
+
+/* PANELS */
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.panel-head{padding:10px 14px;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;align-items:center;gap:8px}
+.panel-num{width:22px;height:22px;background:var(--accent);color:#fff;border-radius:50%;font-size:0.75rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.panel-head h2{font-size:0.85rem;font-weight:600;color:var(--purple);text-transform:uppercase;letter-spacing:.04em}
+.panel textarea{flex:1;background:var(--bg3);border:none;resize:none;color:var(--text);font-family:'Fira Code','Cascadia Code',Consolas,monospace;font-size:0.82rem;line-height:1.6;padding:14px;outline:none;min-height:0}
+.panel textarea::placeholder{color:var(--text3)}
+.panel textarea:focus{background:#0d0d22}
+
+/* ACTION ROW (panel 3) */
+.panel-actions{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;flex-shrink:0}
+.btn{padding:8px 18px;border-radius:7px;border:none;cursor:pointer;font-size:0.85rem;font-weight:600;transition:all .18s;display:flex;align-items:center;gap:6px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-gen{background:linear-gradient(135deg,#ff6b35,#f7931e);color:#fff}
+.btn-gen:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 3px 14px rgba(247,147,30,.4)}
+.btn-save{background:var(--border2);color:var(--text)}
+.btn-save:not(:disabled):hover{background:#4d4d8e;color:#fff}
+.spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* MODAL OVERLAY */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+.overlay.hidden{display:none}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:14px;width:100%;max-width:860px;max-height:85vh;display:flex;flex-direction:column;overflow:hidden}
+.modal-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.modal-head h2{font-size:1rem;font-weight:700;color:var(--purple)}
+.modal-head-actions{display:flex;gap:8px;align-items:center}
+.modal-body{flex:1;overflow-y:auto;padding:16px 20px}
+.btn-close{background:none;border:none;color:var(--text2);font-size:1.3rem;cursor:pointer;line-height:1;padding:2px 6px;border-radius:4px}
+.btn-close:hover{color:var(--text);background:var(--border)}
+.btn-sm{padding:6px 14px;border-radius:6px;border:none;cursor:pointer;font-size:0.8rem;font-weight:600;transition:all .15s}
+.btn-sm-accent{background:var(--accent);color:#fff}
+.btn-sm-accent:hover{background:var(--accent2)}
+.btn-sm-ghost{background:var(--border);color:var(--text2)}
+.btn-sm-ghost:hover{background:var(--border2);color:var(--text)}
+.btn-sm-danger{background:transparent;color:var(--red);border:1px solid rgba(248,113,113,.3)}
+.btn-sm-danger:hover{background:rgba(248,113,113,.1)}
+
+/* COLLECTIONS TABLE */
+.col-table{width:100%;border-collapse:collapse}
+.col-table th{text-align:left;padding:8px 12px;font-size:0.75rem;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--border)}
+.col-table td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:0.88rem}
+.col-table tr:last-child td{border-bottom:none}
+.col-table tbody tr{cursor:pointer;transition:background .12s}
+.col-table tbody tr:hover td{background:rgba(167,139,250,.07)}
+.col-table .td-num{color:var(--text3);width:40px}
+.col-table .td-name{font-weight:600;color:var(--text)}
+.col-table .td-count{color:var(--blue);text-align:center;width:90px}
+.col-table .td-actions{width:60px;text-align:right}
+.empty-state{text-align:center;padding:48px 20px;color:var(--text3)}
+.empty-state .icon{font-size:2.5rem;margin-bottom:10px}
+.empty-state p{font-size:0.9rem}
+
+/* COLLECTION DETAIL */
+.detail-back{display:flex;align-items:center;gap:8px;color:var(--purple);cursor:pointer;font-size:0.85rem;margin-bottom:14px;width:fit-content}
+.detail-back:hover{color:var(--text)}
+.detail-title{font-size:1.1rem;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.request-card{background:var(--bg3);border:1px solid var(--border);border-radius:8px;margin-bottom:8px;overflow:hidden}
+.request-card-head{padding:10px 14px;display:flex;align-items:center;gap:10px;cursor:pointer}
+.request-card-head:hover{background:rgba(255,255,255,.03)}
+.req-method{font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:4px;min-width:50px;text-align:center}
+.GET{background:#0d9488;color:#fff}.POST{background:#7c3aed;color:#fff}
+.PUT{background:#d97706;color:#fff}.DELETE{background:#dc2626;color:#fff}
+.PATCH{background:#0891b2;color:#fff}.OTHER{background:#475569;color:#fff}
+.req-name{flex:1;font-size:0.88rem;font-weight:600}
+.req-url{font-size:0.75rem;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+.req-chevron{color:var(--text3);font-size:0.8rem;transition:transform .2s}
+.req-chevron.open{transform:rotate(90deg)}
+.request-card-body{border-top:1px solid var(--border);padding:14px}
+.code-block{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px;font-family:'Fira Code','Cascadia Code',Consolas,monospace;font-size:0.78rem;line-height:1.6;color:#a5f3fc;white-space:pre-wrap;overflow-x:auto;max-height:220px;overflow-y:auto}
+.copy-row{display:flex;gap:8px;margin-top:8px}
+.label-sm{font-size:0.75rem;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+
+/* SAVE DIALOG */
+.save-dialog{background:var(--bg2);border:1px solid var(--border2);border-radius:12px;width:100%;max-width:440px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.save-dialog h3{font-size:1rem;font-weight:700;color:var(--purple)}
+.form-field{display:flex;flex-direction:column;gap:6px}
+.form-field label{font-size:0.8rem;color:var(--text2)}
+.form-field input,.form-field select{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:8px 12px;color:var(--text);font-size:0.88rem;outline:none}
+.form-field input:focus,.form-field select:focus{border-color:var(--accent)}
+.form-field select option{background:var(--bg2)}
+.form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+
+/* CREATE COLLECTION DIALOG */
+.create-dialog{background:var(--bg2);border:1px solid var(--border2);border-radius:12px;width:100%;max-width:400px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.create-dialog h3{font-size:1rem;font-weight:700;color:var(--purple)}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;background:#1e293b;border:1px solid var(--border2);border-radius:8px;padding:10px 18px;font-size:0.85rem;color:var(--text);z-index:999;opacity:0;transform:translateY(8px);transition:all .25s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.success{border-color:var(--green);color:var(--green)}
+.toast.error{border-color:var(--red);color:var(--red)}
+
+.hidden{display:none!important}
 </style>
 </head>
 <body>
+
 <header>
-  <span class="logo">📮</span>
-  <div>
+  <div class="header-left">
+    <span class="logo">📮</span>
     <h1>Postman Script Creator</h1>
-    <p>AI-powered pre-request &amp; test script generator for Postman collections</p>
   </div>
+  <button class="btn-collections" onclick="openCollections()">📁 Collections</button>
 </header>
-<main>
-  <!-- Step 1: Upload -->
-  <div class="card" id="step-upload">
-    <h2>1. Upload Postman Collection</h2>
-    <div class="drop-zone" id="drop-zone">
-      <div class="icon">📁</div>
-      <p><strong>Drop your collection.json here</strong></p>
-      <p>or click to browse</p>
+
+<div class="workspace">
+  <!-- Panel 1: URL / cURL -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="panel-num">1</span>
+      <h2>URL / cURL</h2>
     </div>
-    <input type="file" id="file-input" accept=".json"/>
+    <textarea id="input-url" placeholder="GET https://api.example.com/users/1&#10;&#10;або cURL:&#10;curl -X POST https://api.example.com/auth \&#10;  -H 'Content-Type: application/json' \&#10;  -d '{&quot;email&quot;:&quot;user@test.com&quot;}'"></textarea>
   </div>
 
-  <!-- Step 2: Select Requests -->
-  <div class="card hidden" id="step-requests">
-    <h2>2. Select Requests</h2>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <span id="collection-name" style="color:#a78bfa;font-size:0.95rem"></span>
-      <button id="select-all-btn">Select All</button>
+  <!-- Panel 2: Description -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="panel-num">2</span>
+      <h2>Опис задачі</h2>
     </div>
-    <div class="request-list" id="request-list"></div>
+    <textarea id="input-desc" placeholder="Що перевіряємо:&#10;- Статус 200&#10;- Відповідь містить user.id (число)&#10;- email відповідає формату&#10;&#10;Вхідні дані:&#10;- userId = 1&#10;- токен у змінній {{token}}"></textarea>
   </div>
 
-  <!-- Step 3: Options -->
-  <div class="card hidden" id="step-options">
-    <h2>3. Options</h2>
-    <div class="options" style="margin-bottom:16px">
-      <label class="toggle"><input type="checkbox" id="opt-prerequest" checked/><span>Generate Pre-request Scripts</span></label>
-      <label class="toggle"><input type="checkbox" id="opt-tests" checked/><span>Generate Test Scripts</span></label>
+  <!-- Panel 3: Script output -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="panel-num">3</span>
+      <h2>Generated Script</h2>
     </div>
-    <label style="display:block;margin-bottom:6px;font-size:0.85rem;color:#94a3b8">Extra instructions (optional):</label>
-    <textarea id="extra-instructions" placeholder="e.g. Use OAuth2 token from {{access_token}}. Check that user.id is a number."></textarea>
-  </div>
-
-  <!-- Generate button -->
-  <div class="actions hidden" id="step-generate">
-    <button class="btn btn-primary" id="generate-btn">⚡ Generate Scripts</button>
-    <span id="generate-status" style="color:#94a3b8;font-size:0.85rem"></span>
-  </div>
-
-  <!-- Step 4: Results -->
-  <div class="card hidden" id="step-results">
-    <h2>4. Results</h2>
-    <div class="progress-list" id="progress-list"></div>
-    <div style="margin-top:20px;display:flex;gap:12px">
-      <button class="btn btn-primary" id="download-btn">⬇️ Download Updated Collection</button>
-      <button class="btn btn-secondary" id="reset-btn">🔄 Start Over</button>
+    <textarea id="output-script" readonly placeholder="// Натисни ⚡ Script для генерації..."></textarea>
+    <div class="panel-actions">
+      <button class="btn btn-gen" id="btn-generate" onclick="generateScript()">⚡ Script</button>
+      <button class="btn btn-save" id="btn-save" disabled onclick="openSaveDialog()">💾 Save</button>
     </div>
   </div>
-</main>
+</div>
+
+<!-- COLLECTIONS OVERLAY -->
+<div class="overlay hidden" id="overlay-collections" onclick="overlayClick(event,'overlay-collections')">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modal-title">📁 Collections</h2>
+      <div class="modal-head-actions" id="modal-head-actions">
+        <button class="btn-sm btn-sm-ghost" onclick="showCreateDialog()">+ Create</button>
+        <button class="btn-sm btn-sm-ghost" onclick="triggerImport()">+ Import</button>
+        <button class="btn-close" onclick="closeOverlay('overlay-collections')">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="modal-body">
+      <!-- filled by JS -->
+    </div>
+  </div>
+</div>
+
+<!-- SAVE DIALOG OVERLAY -->
+<div class="overlay hidden" id="overlay-save" onclick="overlayClick(event,'overlay-save')">
+  <div class="save-dialog">
+    <h3>💾 Save Request</h3>
+    <div class="form-field">
+      <label>Назва реквесту</label>
+      <input type="text" id="save-req-name" placeholder="e.g. Get user by ID"/>
+    </div>
+    <div class="form-field">
+      <label>Колекція</label>
+      <select id="save-col-select">
+        <option value="__new__">+ Нова колекція...</option>
+      </select>
+    </div>
+    <div class="form-field hidden" id="save-new-col-field">
+      <label>Назва нової колекції</label>
+      <input type="text" id="save-new-col-name" placeholder="My API Tests"/>
+    </div>
+    <div class="form-actions">
+      <button class="btn-sm btn-sm-ghost" onclick="closeOverlay('overlay-save')">Скасувати</button>
+      <button class="btn-sm btn-sm-accent" onclick="saveRequest()">💾 Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- CREATE COLLECTION OVERLAY -->
+<div class="overlay hidden" id="overlay-create" onclick="overlayClick(event,'overlay-create')">
+  <div class="create-dialog">
+    <h3>+ Нова колекція</h3>
+    <div class="form-field">
+      <label>Назва</label>
+      <input type="text" id="create-col-name" placeholder="My API Tests" onkeydown="if(event.key==='Enter')createCollection()"/>
+    </div>
+    <div class="form-actions">
+      <button class="btn-sm btn-sm-ghost" onclick="closeOverlay('overlay-create')">Скасувати</button>
+      <button class="btn-sm btn-sm-accent" onclick="createCollection()">Створити</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="import-file" accept=".json" class="hidden" onchange="handleImport(event)"/>
+<div class="toast" id="toast"></div>
 
 <script>
-let collectionFile = null;
-let collectionData = null;
-let selectedIds    = new Set();
-let allRequests    = [];
-let resultCollection = null;
+let collections = [];
+let currentDetailId = null;
 
-// Drop zone
-const dropZone  = document.getElementById('drop-zone');
-const fileInput = document.getElementById('file-input');
-
-dropZone.addEventListener('click', () => fileInput.click());
-dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
-dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
-dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); handleFile(e.dataTransfer.files[0]); });
-fileInput.addEventListener('change', () => handleFile(fileInput.files[0]));
-
-async function handleFile(file) {
-  if (!file) return;
-  collectionFile = file;
-  const fd = new FormData();
-  fd.append('collection', file);
-
-  try {
-    const resp = await fetch('/api/parse', { method: 'POST', body: fd });
-    const data = await resp.json();
-    if (data.error) { alert('Error: ' + data.error); return; }
-    collectionData = data;
-    allRequests = data.requests;
-    renderRequests(data);
-    show('step-requests');
-    show('step-options');
-    show('step-generate');
-  } catch (e) { alert('Failed to parse: ' + e.message); }
+// ── API helpers ──
+async function api(method, path, body, isFile) {
+  const opts = { method };
+  if (isFile) { opts.body = body; }
+  else if (body) { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
+  const r = await fetch(path, opts);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || r.statusText);
+  return d;
 }
 
-function renderRequests(data) {
-  document.getElementById('collection-name').textContent = data.name;
-  const list = document.getElementById('request-list');
-  list.innerHTML = '';
-  for (const req of data.requests) {
-    const el = document.createElement('div');
-    el.className = 'request-item';
-    el.dataset.id = req.id;
-    el.innerHTML =
-      `<span class="method ${req.method}">${req.method}</span>` +
-      `<div style="flex:1;min-width:0"><div class="req-name">${req.name}</div><div class="req-url">${req.url}</div></div>`;
-    el.addEventListener('click', () => toggleRequest(req.id, el));
-    list.appendChild(el);
-  }
+// ── Toast ──
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = 'toast ' + type;
+  void el.offsetWidth;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2800);
 }
 
-function toggleRequest(id, el) {
-  if (selectedIds.has(id)) { selectedIds.delete(id); el.classList.remove('selected'); }
-  else { selectedIds.add(id); el.classList.add('selected'); }
-}
+// ── Overlay helpers ──
+function closeOverlay(id) { document.getElementById(id).classList.add('hidden'); }
+function overlayClick(e, id) { if (e.target.id === id) closeOverlay(id); }
 
-document.getElementById('select-all-btn').addEventListener('click', () => {
-  const allSelected = selectedIds.size === allRequests.length;
-  selectedIds.clear();
-  document.querySelectorAll('.request-item').forEach(el => {
-    el.classList.remove('selected');
-    if (!allSelected) { selectedIds.add(el.dataset.id); el.classList.add('selected'); }
-  });
-  document.getElementById('select-all-btn').textContent = allSelected ? 'Select All' : 'Deselect All';
-});
+// ── GENERATE SCRIPT ──
+async function generateScript() {
+  const input = document.getElementById('input-url').value.trim();
+  if (!input) { toast('Введи URL або cURL', 'error'); return; }
+  const desc  = document.getElementById('input-desc').value.trim();
+  const btn   = document.getElementById('btn-generate');
+  const out   = document.getElementById('output-script');
+  const saveBtn = document.getElementById('btn-save');
 
-document.getElementById('generate-btn').addEventListener('click', generate);
-
-async function generate() {
-  const btn = document.getElementById('generate-btn');
-  const status = document.getElementById('generate-status');
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span> Generating...';
-  status.textContent = '';
-
-  const fd = new FormData();
-  fd.append('collection', collectionFile);
-  fd.append('selectedIds', JSON.stringify([...selectedIds]));
-  fd.append('generatePreRequest', document.getElementById('opt-prerequest').checked);
-  fd.append('generateTests', document.getElementById('opt-tests').checked);
-  fd.append('extraInstructions', document.getElementById('extra-instructions').value);
+  btn.innerHTML = '<span class="spinner"></span> Генеруємо...';
+  out.value = '// Генерую...';
+  saveBtn.disabled = true;
 
   try {
-    const resp = await fetch('/api/generate', { method: 'POST', body: fd });
-    const data = await resp.json();
-    if (data.error) { alert('Error: ' + data.error); return; }
-
-    resultCollection = data.collection;
-    renderProgress(data.progress);
-    show('step-results');
-    status.textContent = `Done: ${data.progress.filter(p=>p.status==='ok').length}/${data.progress.length} requests`;
-  } catch (e) { alert('Generation failed: ' + e.message); }
-  finally { btn.disabled = false; btn.textContent = '⚡ Generate Scripts'; }
-}
-
-function renderProgress(progress) {
-  const list = document.getElementById('progress-list');
-  list.innerHTML = '';
-  for (const p of progress) {
-    const el = document.createElement('div');
-    el.className = 'progress-item ' + p.status;
-    el.textContent = (p.status === 'ok' ? '✅ ' : '❌ ') + p.name + (p.error ? ' — ' + p.error : '');
-    list.appendChild(el);
+    const data = await api('POST', '/api/generate', { input, description: desc });
+    out.value = data.script;
+    saveBtn.disabled = false;
+    toast('✅ Скрипт готовий', 'success');
+  } catch (e) {
+    out.value = '// Помилка: ' + e.message;
+    toast('❌ ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '⚡ Script';
   }
 }
 
-document.getElementById('download-btn').addEventListener('click', () => {
-  if (!resultCollection) return;
-  const blob = new Blob([JSON.stringify(resultCollection, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = (collectionData?.name || 'collection') + '_with_scripts.json';
-  a.click();
+// ── SAVE DIALOG ──
+async function openSaveDialog() {
+  await loadCollections();
+  const sel = document.getElementById('save-col-select');
+  sel.innerHTML = '<option value="__new__">+ Нова колекція...</option>';
+  collections.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c.id; o.textContent = c.name;
+    sel.appendChild(o);
+  });
+  if (collections.length > 0) sel.value = collections[0].id;
+  document.getElementById('save-new-col-field').classList.toggle('hidden', sel.value !== '__new__');
+  sel.onchange = () => document.getElementById('save-new-col-field').classList.toggle('hidden', sel.value !== '__new__');
+  document.getElementById('save-req-name').value = guessRequestName();
+  document.getElementById('overlay-save').classList.remove('hidden');
+  document.getElementById('save-req-name').focus();
+}
+
+function guessRequestName() {
+  const raw = document.getElementById('input-url').value.trim();
+  const m = raw.match(/(?:GET|POST|PUT|DELETE|PATCH|HEAD)\s+(https?:\/\/[^\s]+)/i);
+  const url = m ? m[1] : raw.split('\n')[0];
+  try {
+    const u = new URL(url.replace(/\{\{[^}]+\}\}/g, 'x'));
+    const parts = u.pathname.split('/').filter(Boolean);
+    return parts.length ? parts[parts.length - 1].replace(/-/g, ' ') : u.hostname;
+  } catch { return ''; }
+}
+
+async function saveRequest() {
+  const name    = document.getElementById('save-req-name').value.trim() || 'Request';
+  const selVal  = document.getElementById('save-col-select').value;
+  const input   = document.getElementById('input-url').value.trim();
+  const desc    = document.getElementById('input-desc').value.trim();
+  const script  = document.getElementById('output-script').value.trim();
+
+  try {
+    let colId = selVal;
+    if (selVal === '__new__') {
+      const newName = document.getElementById('save-new-col-name').value.trim() || 'My Collection';
+      const col = await api('POST', '/api/collections', { name: newName });
+      colId = col.id;
+    }
+    await api('POST', '/api/collections/' + colId + '/requests', { name, input, description: desc, script });
+    closeOverlay('overlay-save');
+    toast('✅ Збережено до колекції', 'success');
+    await loadCollections();
+  } catch (e) { toast('❌ ' + e.message, 'error'); }
+}
+
+// ── COLLECTIONS ──
+async function loadCollections() {
+  collections = await api('GET', '/api/collections');
+}
+
+async function openCollections() {
+  await loadCollections();
+  renderCollectionsList();
+  document.getElementById('overlay-collections').classList.remove('hidden');
+}
+
+function renderCollectionsList() {
+  document.getElementById('modal-title').textContent = '📁 Collections';
+  document.getElementById('modal-head-actions').innerHTML =
+    '<button class="btn-sm btn-sm-ghost" onclick="showCreateDialog()">+ Create</button>' +
+    '<button class="btn-sm btn-sm-ghost" onclick="triggerImport()">+ Import</button>' +
+    '<button class="btn-close" onclick="closeOverlay(\"overlay-collections\")">✕</button>';
+
+  const body = document.getElementById('modal-body');
+  if (!collections.length) {
+    body.innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>Немає колекцій.<br>Створи нову або імпортуй Postman JSON.</p></div>';
+    return;
+  }
+  body.innerHTML =
+    '<table class="col-table"><thead><tr>' +
+    '<th class="td-num">#</th><th>Назва</th><th class="td-count">Запитів</th><th></th>' +
+    '</tr></thead><tbody>' +
+    collections.map(c =>
+      '<tr onclick="openDetail(\'' + c.id + '\')">'+
+      '<td class="td-num">' + c.num + '</td>' +
+      '<td class="td-name">' + esc(c.name) + '</td>' +
+      '<td class="td-count">' + c.requestCount + '</td>' +
+      '<td class="td-actions"><button class="btn-sm btn-sm-danger" onclick="event.stopPropagation();deleteCollection(\'' + c.id + '\')">🗑</button></td>' +
+      '</tr>'
+    ).join('') +
+    '</tbody></table>';
+}
+
+async function deleteCollection(id) {
+  if (!confirm('Видалити колекцію?')) return;
+  await api('DELETE', '/api/collections/' + id);
+  await loadCollections();
+  renderCollectionsList();
+  toast('Видалено', '');
+}
+
+async function openDetail(id) {
+  currentDetailId = id;
+  const col = await api('GET', '/api/collections/' + id);
+  document.getElementById('modal-title').textContent = '← ' + col.name;
+  document.getElementById('modal-head-actions').innerHTML =
+    '<a href="/api/collections/' + id + '/export" download style="text-decoration:none">' +
+    '<button class="btn-sm btn-sm-ghost">⬇ Export JSON</button></a>' +
+    '<button class="btn-close" onclick="closeOverlay(\"overlay-collections\")">✕</button>';
+
+  const body = document.getElementById('modal-body');
+  const backBtn = '<div class="detail-back" onclick="openCollections()">← Всі колекції</div>';
+  const title   = '<div class="detail-title">' + esc(col.name) +
+    '<span style="font-size:.8rem;color:var(--text3);font-weight:400">' + col.requests.length + ' запитів</span></div>';
+
+  if (!col.requests.length) {
+    body.innerHTML = backBtn + title + '<div class="empty-state"><p>Немає запитів.</p></div>';
+    return;
+  }
+
+  const cards = col.requests.map(r => {
+    const method = parseMethod(r.input);
+    const url    = parseUrlDisplay(r.input);
+    return '<div class="request-card" id="card-' + r.id + '">' +
+      '<div class="request-card-head" onclick="toggleCard(\'' + r.id + '\')">'+
+      '<span class="req-method ' + method + '">' + method + '</span>' +
+      '<div style="flex:1;min-width:0"><div class="req-name">' + esc(r.name) + '</div>' +
+      '<div class="req-url">' + esc(url) + '</div></div>' +
+      '<span class="req-chevron" id="chev-' + r.id + '">▶</span>' +
+      '</div>' +
+      '<div class="request-card-body hidden" id="body-' + r.id + '">' +
+      (r.input ? '<div class="label-sm">Request</div><div class="code-block" id="code-req-' + r.id + '">' + esc(r.input) + '</div>' +
+        '<div class="copy-row"><button class="btn-sm btn-sm-ghost" onclick="copyText(\'' + r.id + '-req\')">📋 Copy Request</button></div>' : '') +
+      (r.script ? '<div class="label-sm" style="margin-top:12px">Script</div><div class="code-block" id="code-scr-' + r.id + '">' + esc(r.script) + '</div>' +
+        '<div class="copy-row"><button class="btn-sm btn-sm-ghost" onclick="copyText(\'' + r.id + '-scr\')">📋 Copy Script</button>' +
+        '<button class="btn-sm btn-sm-danger" onclick="deleteRequest(\'' + id + '\',\'' + r.id + '\')" style="margin-left:auto">🗑 Delete</button></div>' : '') +
+      '</div></div>';
+  }).join('');
+
+  body.innerHTML = backBtn + title + cards;
+}
+
+function toggleCard(id) {
+  document.getElementById('body-' + id).classList.toggle('hidden');
+  document.getElementById('chev-' + id).classList.toggle('open');
+}
+
+function copyText(key) {
+  const parts = key.split('-');
+  const reqId = parts[0];
+  const type  = parts[1];
+  const el = document.getElementById('code-' + (type === 'req' ? 'req' : 'scr') + '-' + reqId);
+  if (!el) return;
+  navigator.clipboard.writeText(el.textContent).then(() => toast('✅ Скопійовано', 'success'));
+}
+
+async function deleteRequest(colId, reqId) {
+  if (!confirm('Видалити запит?')) return;
+  await api('DELETE', '/api/collections/' + colId + '/requests/' + reqId);
+  toast('Видалено', '');
+  openDetail(colId);
+}
+
+// ── CREATE COLLECTION ──
+function showCreateDialog() {
+  document.getElementById('create-col-name').value = '';
+  document.getElementById('overlay-create').classList.remove('hidden');
+  setTimeout(() => document.getElementById('create-col-name').focus(), 50);
+}
+async function createCollection() {
+  const name = document.getElementById('create-col-name').value.trim();
+  if (!name) return;
+  await api('POST', '/api/collections', { name });
+  closeOverlay('overlay-create');
+  toast('✅ Колекцію створено', 'success');
+  await loadCollections();
+  renderCollectionsList();
+}
+
+// ── IMPORT ──
+function triggerImport() { document.getElementById('import-file').click(); }
+async function handleImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  e.target.value = '';
+  const name = prompt('Назва колекції (залиш порожнім = з файлу):', file.name.replace('.json',''));
+  const fd = new FormData();
+  fd.append('file', file);
+  if (name) fd.append('name', name);
+  try {
+    const col = await api('POST', '/api/collections', fd, true);
+    toast('✅ Імпортовано: ' + col.name + ' (' + col.requests.length + ' запитів)', 'success');
+    await loadCollections();
+    renderCollectionsList();
+  } catch (ex) { toast('❌ ' + ex.message, 'error'); }
+}
+
+// ── UTILS ──
+function parseMethod(input) {
+  if (!input) return 'OTHER';
+  if (input.toLowerCase().startsWith('curl')) return 'POST';
+  const m = input.match(/^(GET|POST|PUT|DELETE|PATCH|HEAD)/i);
+  return m ? m[1].toUpperCase() : 'OTHER';
+}
+function parseUrlDisplay(input) {
+  if (!input) return '';
+  if (input.toLowerCase().startsWith('curl')) {
+    const m = input.match(/https?:\/\/[^\s'\"]+/);
+    return m ? m[0] : input.split('\n')[0];
+  }
+  return input.replace(/^(GET|POST|PUT|DELETE|PATCH|HEAD)\s+/i, '').split('\n')[0];
+}
+function esc(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    ['overlay-collections','overlay-save','overlay-create'].forEach(id => {
+      if (!document.getElementById(id).classList.contains('hidden')) closeOverlay(id);
+    });
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') generateScript();
 });
-
-document.getElementById('reset-btn').addEventListener('click', () => location.reload());
-
-function show(id) { document.getElementById(id).classList.remove('hidden'); }
 </script>
 </body>
 </html>
