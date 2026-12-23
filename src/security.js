@@ -15,6 +15,11 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+// Auth pages and endpoints: never cached (tokens in query strings, per-user answers).
+const NO_STORE_PATHS = new Set([
+  '/login', '/logout', '/register', '/forgot', '/reset', '/confirm', '/resend-confirmation', '/admin', '/admin.html',
+]);
+
 function securityHeaders(req, res, next) {
   res.setHeader('Content-Security-Policy', CSP);
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -23,7 +28,7 @@ function securityHeaders(req, res, next) {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-  if (req.path.startsWith('/api/') || req.path === '/login') res.setHeader('Cache-Control', 'no-store');
+  if (req.path.startsWith('/api/') || NO_STORE_PATHS.has(req.path)) res.setHeader('Cache-Control', 'no-store');
   next();
 }
 
@@ -80,14 +85,14 @@ function createLimiter({ windowMs, max }) {
   };
 }
 
-function rateLimit({ windowMs, max, keyFn }) {
+function rateLimit({ windowMs, max, keyFn, message = 'Too many requests, try again later' }) {
   const limiter = createLimiter({ windowMs, max });
   return (req, res, next) => {
     const key = keyFn(req);
     const wait = limiter.blockedFor(key);
     if (wait) {
       res.setHeader('Retry-After', String(wait));
-      return res.status(429).json({ error: 'Too many requests, try again later' });
+      return res.status(429).json({ error: message });
     }
     limiter.hit(key);
     next();

@@ -2,25 +2,30 @@
 require('dotenv').config();
 const express = require('express');
 const multer  = require('multer');
-const fs      = require('fs');
 const path    = require('path');
 const crypto  = require('crypto');
 const { generateScriptFromInput } = require('./src/generator');
 const { flattenRequests } = require('./src/injector');
 const auth = require('./src/auth');
+const mailer = require('./src/mailer');
+const { createAccountRouter } = require('./src/account');
+const { createAdminRouter } = require('./src/admin');
+const { loadData, saveData, ownedBy, findOwned } = require('./src/collections');
 const {
   securityHeaders, sameOrigin, clientIp, createLimiter, rateLimit,
   ValidationError, str, uuidParams,
 } = require('./src/security');
 
 auth.checkSecretOrExit();
+mailer.checkConfig();
+loadData();   // runs the ownerless-collections migration (or its warning) at startup
 
 const app    = express();
 const PORT   = Number(process.env.PORT) || 3001;
 const HOST   = process.env.HOST || '127.0.0.1';   // only nginx should reach the app
 const PUBLIC = path.join(__dirname, 'public');
-const DATA_FILE = path.join(__dirname, 'data', 'collections.json');
 
+// Per user: collections is the most one login may own.
 const LIMITS = {
   name: 200, input: 20000, description: 5000, script: 50000,
   importRequests: 2000, collections: 500, requestsPerCollection: 2000,
@@ -41,33 +46,32 @@ app.use(sameOrigin);
 
 const uid = () => crypto.randomUUID();
 
-function loadData() {
-  try { if (fs.existsSync(DATA_FILE)) return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
-  catch (e) { console.error('[data] cannot read collections:', e.message); }
-  return { collections: [] };
-}
-function saveData(d) {
-  const dir = path.dirname(DATA_FILE);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const tmp = DATA_FILE + '.tmp';            // write-then-rename: no half-written file on crash
-  fs.writeFileSync(tmp, JSON.stringify(d, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, DATA_FILE);
-}
-
-/* ══════════ Public: login / logout ══════════ */
+/* ══════════ Public: auth pages, login / logout, sign-up, password reset ══════════ */
 const failedByIp   = createLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
 const failedByUser = createLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
 
-app.get('/login', (req, res) => {
-  if (auth.currentUser(req)) return res.redirect(302, './');
-  res.sendFile(path.join(PUBLIC, 'login.html'));
-});
-app.get('/login.js', (req, res) => res.sendFile(path.join(PUBLIC, 'login.js')));
+// Pages reachable without a session. login/register/forgot bounce a logged-in user to the app.
+const AUTH_PAGES = {
+  login:    { file: 'login.html',    bounce: true },
+  register: { file: 'register.html', bounce: true },
+  forgot:   { file: 'forgot.html',   bounce: true },
+  reset:    { file: 'reset.html',    bounce: false },
+  confirm:  { file: 'confirm.html',  bounce: false },
+};
+for (const [name, page] of Object.entries(AUTH_PAGES)) {
+  app.get('/' + name, (req, res) => {
+    if (page.bounce && auth.currentUser(req)) return res.redirect(302, './');
+    res.sendFile(path.join(PUBLIC, page.file));
+  });
+}
+// Static files the public pages need (fixed list: nothing else is served before login).
+const PUBLIC_ASSETS = ['auth.css', 'auth-common.js', 'login.js', 'register.js', 'forgot.js', 'reset.js', 'confirm.js'];
+app.get(PUBLIC_ASSETS.map(f => '/' + f), (req, res) => res.sendFile(path.join(PUBLIC, req.path.slice(1))));
 
 app.post('/login', (req, res) => {
   const ip = clientIp(req);
-  const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
-  const userKey = username.toLowerCase().slice(0, 64);
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';   // login or email
+  const userKey = username.toLowerCase().slice(0, auth.MAX_EMAIL);
 
   const wait = Math.max(failedByIp.blockedFor(ip), failedByUser.blockedFor(userKey));
   if (wait) {
@@ -82,7 +86,23 @@ app.post('/login', (req, res) => {
     console.warn('[auth] failed login for "%s" from %s', userKey, ip);
     return res.status(401).json({ error: 'Невірний логін або пароль' });
   }
+  // Told only after a correct password, so these answers do not reveal anything to a guesser.
+  const data = auth.loadUsers();
+  const record = auth.getUser(data, user);
+  const state = auth.loginState(record);
+  if (state === 'blocked') {
+    console.warn('[auth] blocked user "%s" tried to log in from %s', user, ip);
+    return res.status(403).json({ error: 'Обліковий запис заблоковано. Звернись до адміністратора.', code: 'blocked' });
+  }
+  if (state === 'email_unconfirmed') {
+    return res.status(403).json({
+      error: 'Email ще не підтверджено. Перейди за посиланням з листа або надішли лист ще раз.',
+      code: 'email_unconfirmed',
+    });
+  }
   failedByUser.reset(userKey);
+  record.lastLoginAt = new Date().toISOString();
+  auth.saveUsers(data);
   auth.setSessionCookie(res, user);
   console.log('[auth] login "%s" from %s', user, ip);
   res.json({ ok: true });
@@ -93,18 +113,32 @@ app.post('/logout', (req, res) => {
   res.json({ ok: true });
 });
 
+app.use(createAccountRouter());   // POST register, confirm, resend-confirmation, forgot, reset
+
 /* ══════════ Everything below requires a session ══════════ */
 app.use(auth.requireAuth);
+
+/* Admin panel: page and API for role "admin" only (others: redirect / 403). */
+app.get(['/admin', '/admin.html', '/admin.js'], auth.requireAdmin,
+  (req, res) => res.sendFile(path.join(PUBLIC, req.path === '/admin.js' ? 'admin.js' : 'admin.html')));
+app.use('/api/admin', auth.requireAdmin, createAdminRouter());
+
 app.use(express.static(PUBLIC, { index: 'index.html' }));
 app.param('id', uuidParams);
 app.param('rid', uuidParams);
 
-app.get('/api/me', (req, res) => res.json({ user: req.user }));
+app.get('/api/me', (req, res) => {
+  res.json({ user: req.user, role: auth.roleOf(auth.getUser(auth.loadUsers(), req.user)) });
+});
+
+/*
+ * Collections are private: every route below works only on the caller's own ones
+ * (owner === req.user). Someone else's id answers 404 exactly like a missing one.
+ */
 
 /* ── Collections list ── */
 app.get('/api/collections', (req, res) => {
-  const d = loadData();
-  res.json(d.collections.map((c, i) => ({
+  res.json(ownedBy(loadData(), req.user).map((c, i) => ({
     id: c.id, num: i + 1, name: c.name,
     requestCount: (c.requests || []).length,
     createdAt: c.createdAt,
@@ -114,9 +148,9 @@ app.get('/api/collections', (req, res) => {
 /* ── Create or import collection ── */
 app.post('/api/collections', upload.single('file'), (req, res) => {
   const d = loadData();
-  if (d.collections.length >= LIMITS.collections) return res.status(400).json({ error: 'Collections limit reached' });
+  if (ownedBy(d, req.user).length >= LIMITS.collections) return res.status(400).json({ error: 'Collections limit reached' });
   const name = str(req.body.name, { max: LIMITS.name, field: 'name' }).trim();
-  const col = { id: uid(), name: name || 'New Collection', createdAt: new Date().toISOString(), requests: [] };
+  const col = { id: uid(), owner: req.user, name: name || 'New Collection', createdAt: new Date().toISOString(), requests: [] };
   if (req.file) {
     let pc;
     try { pc = JSON.parse(req.file.buffer.toString('utf8')); }
@@ -142,7 +176,7 @@ app.post('/api/collections', upload.single('file'), (req, res) => {
 
 /* ── Get collection detail ── */
 app.get('/api/collections/:id', (req, res) => {
-  const col = loadData().collections.find(c => c.id === req.params.id);
+  const col = findOwned(loadData(), req.user, req.params.id);
   if (!col) return res.status(404).json({ error: 'Not found' });
   res.json(col);
 });
@@ -150,7 +184,9 @@ app.get('/api/collections/:id', (req, res) => {
 /* ── Delete collection ── */
 app.delete('/api/collections/:id', (req, res) => {
   const d = loadData();
-  d.collections = d.collections.filter(c => c.id !== req.params.id);
+  const col = findOwned(d, req.user, req.params.id);
+  if (!col) return res.status(404).json({ error: 'Not found' });
+  d.collections = d.collections.filter(c => c !== col);
   saveData(d);
   res.json({ ok: true });
 });
@@ -158,7 +194,7 @@ app.delete('/api/collections/:id', (req, res) => {
 /* ── Rename collection ── */
 app.patch('/api/collections/:id', (req, res) => {
   const d = loadData();
-  const col = d.collections.find(c => c.id === req.params.id);
+  const col = findOwned(d, req.user, req.params.id);
   if (!col) return res.status(404).json({ error: 'Not found' });
   const name = str(req.body.name, { max: LIMITS.name, field: 'name' }).trim();
   if (name) col.name = name;
@@ -188,7 +224,7 @@ app.post('/api/generate',
 /* ── Add request to collection ── */
 app.post('/api/collections/:id/requests', (req, res) => {
   const d = loadData();
-  const col = d.collections.find(c => c.id === req.params.id);
+  const col = findOwned(d, req.user, req.params.id);
   if (!col) return res.status(404).json({ error: 'Collection not found' });
   if (col.requests.length >= LIMITS.requestsPerCollection) return res.status(400).json({ error: 'Requests limit reached' });
   const r = {
@@ -207,7 +243,7 @@ app.post('/api/collections/:id/requests', (req, res) => {
 /* ── Delete request ── */
 app.delete('/api/collections/:id/requests/:rid', (req, res) => {
   const d = loadData();
-  const col = d.collections.find(c => c.id === req.params.id);
+  const col = findOwned(d, req.user, req.params.id);
   if (!col) return res.status(404).json({ error: 'Not found' });
   col.requests = col.requests.filter(r => r.id !== req.params.rid);
   saveData(d);
@@ -216,7 +252,7 @@ app.delete('/api/collections/:id/requests/:rid', (req, res) => {
 
 /* ── Export collection as Postman JSON ── */
 app.get('/api/collections/:id/export', (req, res) => {
-  const col = loadData().collections.find(c => c.id === req.params.id);
+  const col = findOwned(loadData(), req.user, req.params.id);
   if (!col) return res.status(404).json({ error: 'Not found' });
   const exported = {
     info: { name: col.name, schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' },

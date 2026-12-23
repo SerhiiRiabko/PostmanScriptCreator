@@ -61,7 +61,12 @@
 
   /* ── Session ── */
   async function loadMe() {
-    try { $('user-name').textContent = (await api('GET', 'api/me')).user; } catch { /* redirected */ }
+    try {
+      const me = await api('GET', 'api/me');
+      $('user-name').textContent = me.user;
+      // Only a shortcut: the admin page and API check the role on the server.
+      $('admin-link').classList.toggle('hidden', me.role !== 'admin');
+    } catch { /* redirected */ }
   }
   async function logout() {
     try { await fetch('logout', { method: 'POST', credentials: 'same-origin' }); } catch { /* ignore */ }

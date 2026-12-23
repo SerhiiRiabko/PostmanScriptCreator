@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>Реєстрація — Postman Script Creator</title>
+<link rel="stylesheet" href="auth.css"/>
+</head>
+<body>
+<div class="card">
+  <div class="card-head"><span>📮</span><h1>Postman Script Creator</h1></div>
+  <div class="card-body">
+    <h2>Реєстрація</h2>
+    <form id="register-form" autocomplete="on" novalidate>
+      <label>Email
+        <input type="email" id="email" name="email" autocomplete="email" maxlength="254" required autofocus/>
+      </label>
+      <label>Логін (необов'язково)
+        <input type="text" id="login" name="username" autocomplete="username" maxlength="254"/>
+        <span class="hint">3–32 символи: латинські літери, цифри, . _ -. Якщо порожньо — логіном буде email.</span>
+      </label>
+      <label>Пароль
+        <input type="password" id="password" name="password" autocomplete="new-password" minlength="10" maxlength="256" required/>
+        <span class="hint">Щонайменше 10 символів.</span>
+      </label>
+      <label>Повтори пароль
+        <input type="password" id="password2" name="password2" autocomplete="new-password" minlength="10" maxlength="256" required/>
+      </label>
+      <div class="msg" id="msg" role="alert"></div>
+      <button type="submit" id="submit">Зареєструватися</button>
+    </form>
+    <div class="msg ok hidden" id="done" role="status"></div>
+    <div class="links">
+      <a href="login">Вже є обліковий запис? Увійти</a>
+    </div>
+  </div>
+</div>
+<script src="auth-common.js"></script>
+<script src="register.js"></script>
+</body>
+</html>
