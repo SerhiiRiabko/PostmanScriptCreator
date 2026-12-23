@@ -169,11 +169,12 @@
     $('modal-title').textContent = '📁 Collections';
     $('modal-head-actions').innerHTML =
       '<button class="btn-sm btn-sm-ghost" data-action="show-create">+ Create</button>' +
-      '<button class="btn-sm btn-sm-ghost" data-action="import">+ Import</button>' + CLOSE_BTN;
+      '<button class="btn-sm btn-sm-ghost" data-action="import">+ Import</button>' +
+      '<button class="btn-sm btn-sm-accent" data-action="show-swagger">+ Swagger</button>' + CLOSE_BTN;
 
     const body = $('modal-body');
     if (!collections.length) {
-      body.innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>Немає колекцій.<br>Створи нову або імпортуй Postman JSON.</p></div>';
+      body.innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>Немає колекцій.<br>Встав лінк на Swagger, створи нову або імпортуй Postman JSON.</p></div>';
       return;
     }
     body.innerHTML =
@@ -201,7 +202,7 @@
     } catch (e) { toast('❌ ' + e.message, 'error'); }
   }
 
-  async function openDetail(id) {
+  async function openDetail(id, notes) {
     let col;
     try { col = await api('GET', 'api/collections/' + encodeURIComponent(id)); }
     catch (e) { toast('❌ ' + e.message, 'error'); return; }
@@ -220,10 +221,13 @@
       return;
     }
 
+    let folder = '';
     const cards = col.requests.map(r => {
       const rid = esc(r.id);
+      const head = r.folder && r.folder !== folder ? '<div class="folder-title">📂 ' + esc(r.folder) + '</div>' : '';
+      folder = r.folder || '';
       const method = parseMethod(r.input);
-      return '<div class="request-card">' +
+      return head + '<div class="request-card">' +
         '<div class="request-card-head" data-action="toggle-card" data-id="' + rid + '">' +
         '<span class="req-method ' + method + '">' + method + '</span>' +
         '<div style="flex:1;min-width:0"><div class="req-name">' + esc(r.name) + '</div>' +
@@ -235,8 +239,12 @@
           ? '<div class="label-sm">Request</div><div class="code-block" data-code="req-' + rid + '">' + esc(r.input) + '</div>' +
             '<div class="copy-row"><button class="btn-sm btn-sm-ghost" data-action="copy" data-code="req-' + rid + '">📋 Copy Request</button></div>'
           : '') +
+        (r.prerequest
+          ? '<div class="label-sm" style="margin-top:12px">Pre-request script</div><div class="code-block" data-code="pre-' + rid + '">' + esc(r.prerequest) + '</div>' +
+            '<div class="copy-row"><button class="btn-sm btn-sm-ghost" data-action="copy" data-code="pre-' + rid + '">📋 Copy Script</button></div>'
+          : '') +
         (r.script
-          ? '<div class="label-sm" style="margin-top:12px">Script</div><div class="code-block" data-code="scr-' + rid + '">' + esc(r.script) + '</div>' +
+          ? '<div class="label-sm" style="margin-top:12px">' + (r.request ? 'Tests' : 'Script') + '</div><div class="code-block" data-code="scr-' + rid + '">' + esc(r.script) + '</div>' +
             '<div class="copy-row"><button class="btn-sm btn-sm-ghost" data-action="copy" data-code="scr-' + rid + '">📋 Copy Script</button></div>'
           : '') +
         '<div class="copy-row"><button class="btn-sm btn-sm-danger" style="margin-left:auto" data-action="delete-request" data-col="' +
@@ -244,7 +252,10 @@
         '</div></div>';
     }).join('');
 
-    $('modal-body').innerHTML = backBtn + title + cards;
+    const info = notes && notes.length
+      ? '<div class="notes">' + notes.map(n => '<p>' + esc(n) + '</p>').join('') + '</div>' : '';
+    $('modal-body').innerHTML = backBtn + title + info + cards;
+    $('modal-body').scrollTop = 0;
   }
 
   // Look elements up by attribute, never by building selectors from data.
@@ -290,6 +301,35 @@
     } catch (e) { toast('❌ ' + e.message, 'error'); }
   }
 
+  /* ── Swagger link ── */
+  function showSwaggerDialog() {
+    $('swagger-token').value = '';
+    $('swagger-msg').textContent = '';
+    openOverlay('overlay-swagger');
+    setTimeout(() => $('swagger-url').focus(), 50);
+  }
+  async function importSwagger() {
+    const btn = $('btn-swagger');
+    const msg = $('swagger-msg');
+    const url = $('swagger-url').value.trim();
+    if (btn.disabled) return;
+    if (!url) { msg.textContent = 'Встав посилання на Swagger'; return; }
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Створюю...';
+    msg.textContent = '';
+    try {
+      const col = await api('POST', 'api/collections/swagger', { url, token: $('swagger-token').value });
+      $('swagger-url').value = '';
+      $('swagger-token').value = '';
+      closeOverlay('overlay-swagger');
+      openOverlay('overlay-collections');
+      await loadCollections();
+      await openDetail(col.id, col.notes);
+      toast('✅ Готово, запитів: ' + col.requestCount, 'success');
+    } catch (e) { msg.textContent = e.message; }
+    finally { btn.disabled = false; btn.textContent = 'Створити колекцію'; }
+  }
+
   /* ── Import ── */
   async function handleImport(e) {
     const file = e.target.files[0];
@@ -304,7 +344,7 @@
       const col = await api('POST', 'api/collections', fd, true);
       toast('✅ Імпортовано: ' + col.name + ' (' + col.requests.length + ' запитів)', 'success');
       await loadCollections();
-      renderCollectionsList();
+      if (col.notes) await openDetail(col.id, col.notes); else renderCollectionsList();
     } catch (ex) { toast('❌ ' + ex.message, 'error'); }
   }
 
@@ -318,6 +358,8 @@
     'show-create': () => showCreateDialog(),
     'create-collection': () => createCollection(),
     'import': () => $('import-file').click(),
+    'show-swagger': () => showSwaggerDialog(),
+    'import-swagger': () => importSwagger(),
     'close': el => closeOverlay(el.dataset.target),
     'open-detail': el => openDetail(el.dataset.id),
     'delete-collection': el => deleteCollection(el.dataset.id),
@@ -343,10 +385,13 @@
   });
   $('create-col-name').addEventListener('keydown', e => { if (e.key === 'Enter') createCollection(); });
   $('import-file').addEventListener('change', handleImport);
+  for (const id of ['swagger-url', 'swagger-token']) {
+    $(id).addEventListener('keydown', e => { if (e.key === 'Enter') importSwagger(); });
+  }
 
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      ['overlay-collections', 'overlay-save', 'overlay-create'].forEach(id => {
+      ['overlay-collections', 'overlay-save', 'overlay-create', 'overlay-swagger'].forEach(id => {
         if (!$(id).classList.contains('hidden')) closeOverlay(id);
       });
     }

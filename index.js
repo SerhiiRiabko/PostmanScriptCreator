@@ -6,6 +6,8 @@ const path    = require('path');
 const crypto  = require('crypto');
 const { generateScriptFromInput } = require('./src/generator');
 const { flattenRequests } = require('./src/injector');
+const { importSwagger, FetchError } = require('./src/swagger');
+const { convert, isSpec, toPostmanItem, SpecError } = require('./src/openapi');
 const auth = require('./src/auth');
 const mailer = require('./src/mailer');
 const { createAccountRouter } = require('./src/account');
@@ -155,6 +157,12 @@ app.post('/api/collections', upload.single('file'), (req, res) => {
     let pc;
     try { pc = JSON.parse(req.file.buffer.toString('utf8')); }
     catch { return res.status(400).json({ error: 'Invalid Postman JSON' }); }
+    if (isSpec(pc)) {           // a Swagger file, for APIs that are not reachable from the internet
+      const made = convert(pc, { limits: LIMITS });
+      d.collections.push(fillFromSwagger(col, made, name));
+      saveData(d);
+      return res.json({ ...col, notes: made.notes });
+    }
     if (!pc || typeof pc !== 'object' || !Array.isArray(pc.item)) {
       return res.status(400).json({ error: 'Not a Postman collection (no "item" array)' });
     }
@@ -173,6 +181,28 @@ app.post('/api/collections', upload.single('file'), (req, res) => {
   saveData(d);
   res.json(col);
 });
+
+/* ── Swagger / OpenAPI link -> collection with tests and scripts (the token is used once, never stored) ── */
+app.post('/api/collections/swagger',
+  rateLimit({ windowMs: 10 * 60 * 1000, max: 15, keyFn: req => 'swagger:' + req.user,
+    message: 'Забагато спроб. Спробуй через кілька хвилин.' }),
+  async (req, res, next) => {
+    try {
+      const url = str(req.body?.url, { max: 2000, field: 'url' }).trim();
+      const token = str(req.body?.token, { max: 8000, field: 'token' });
+      if (ownedBy(loadData(), req.user).length >= LIMITS.collections) return res.status(400).json({ error: 'Collections limit reached' });
+      const made = await importSwagger(url, token, LIMITS);
+      const d = loadData();      // read again: other requests may have saved during the download
+      const col = fillFromSwagger({ id: uid(), owner: req.user, name: '', createdAt: new Date().toISOString(), requests: [] }, made);
+      d.collections.push(col);
+      saveData(d);
+      console.log('[swagger] "%s" imported %d request(s) from %s', req.user, col.requests.length, made.host);
+      res.json({ id: col.id, name: col.name, requestCount: col.requests.length, notes: made.notes });
+    } catch (e) {
+      if (e instanceof FetchError) return res.status(422).json({ error: e.message });
+      next(e);
+    }
+  });
 
 /* ── Get collection detail ── */
 app.get('/api/collections/:id', (req, res) => {
@@ -255,8 +285,10 @@ app.get('/api/collections/:id/export', (req, res) => {
   const col = findOwned(loadData(), req.user, req.params.id);
   if (!col) return res.status(404).json({ error: 'Not found' });
   const exported = {
+    ...(col.variables ? { variable: col.variables } : {}),
+    ...(col.auth ? { auth: col.auth } : {}),
     info: { name: col.name, schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' },
-    item: (col.requests || []).map(r => ({
+    item: groupByFolder(col.requests || [], r => (r.request ? toPostmanItem(r) : {
       id: r.id, name: r.name,
       request: { method: parseMethod(r.input), url: { raw: parseUrl(r.input) } },
       event: r.script ? [{ listen: 'test', script: { type: 'text/javascript', exec: r.script.split('\n') } }] : [],
@@ -272,7 +304,7 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 /* ── Errors: never leak stack traces or internals ── */
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-  if (err instanceof ValidationError) return res.status(400).json({ error: err.message });
+  if (err instanceof ValidationError || err instanceof SpecError) return res.status(400).json({ error: err.message });
   if (err instanceof multer.MulterError) return res.status(400).json({ error: 'Upload rejected: ' + err.code });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON body' });
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Request too large' });
@@ -281,6 +313,28 @@ app.use((err, req, res, next) => {
 });
 
 /* ── Helpers ── */
+function fillFromSwagger(col, made, name) {
+  const createdAt = new Date().toISOString();
+  col.name = name || made.name;
+  col.variables = made.variables;
+  col.auth = made.auth;
+  col.requests = made.requests.map(r => ({ ...r, createdAt }));
+  return col;
+}
+/* Requests with a folder go into Postman folders, the rest stay at the top level. */
+function groupByFolder(requests, toItem) {
+  const out = [];
+  const folders = new Map();
+  for (const r of requests) {
+    if (!r.folder) { out.push(toItem(r)); continue; }
+    if (!folders.has(r.folder)) {
+      const f = { name: r.folder, item: [] };
+      folders.set(r.folder, f); out.push(f);
+    }
+    folders.get(r.folder).item.push(toItem(r));
+  }
+  return out;
+}
 function clip(v, max) {
   return typeof v === 'string' ? v.slice(0, max) : (typeof v === 'number' ? String(v) : '');
 }

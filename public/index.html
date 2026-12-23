@@ -121,9 +121,33 @@ header{background:linear-gradient(135deg,#ff6b35,#f7931e);padding:0 24px;height:
 
 .hidden{display:none!important}
 
+.folder-title{font-size:.85rem;font-weight:700;color:var(--purple);margin:16px 0 8px}
+.notes{background:var(--bg3);border-left:3px solid var(--accent);border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:.82rem;line-height:1.5;color:var(--text2);overflow-wrap:anywhere}
+.notes p+p{margin-top:6px}
+.hint{font-size:.78rem;line-height:1.45;color:var(--text3)}
+.form-error{font-size:.82rem;line-height:1.45;color:var(--red);overflow-wrap:anywhere}
+.form-error:empty{display:none}
+.btn-wait{display:inline-flex;align-items:center;gap:6px}
+.btn-wait:disabled{opacity:.7;cursor:wait}
+
 /* user + logout */
 .header-right{display:flex;align-items:center;gap:10px}
 .user-name{color:#fff;font-size:0.85rem;opacity:.9}
+
+/* Phones: one column, the page scrolls */
+@media (max-width:760px){
+  body{height:auto;min-height:100vh;overflow:auto}
+  header{height:auto;padding:10px 14px;flex-wrap:wrap;gap:8px}
+  .header-left h1{font-size:.95rem}
+  .header-right{flex-wrap:wrap;gap:8px}
+  .btn-collections{padding:6px 12px;font-size:.8rem}
+  .workspace{grid-template-columns:1fr}
+  .panel textarea{min-height:170px}
+  .overlay{padding:10px}
+  .modal-head{padding:12px 14px;flex-wrap:wrap;gap:8px}
+  .modal-head-actions{flex-wrap:wrap}
+  .modal-body{padding:12px 14px}
+}
 </style>
 </head>
 <body>
@@ -136,6 +160,7 @@ header{background:linear-gradient(135deg,#ff6b35,#f7931e);padding:0 24px;height:
   <div class="header-right">
     <span class="user-name" id="user-name"></span>
     <a class="btn-collections hidden" id="admin-link" href="admin" style="text-decoration:none">⚙ Адмін</a>
+    <button class="btn-collections" data-action="show-swagger">🔗 Swagger</button>
     <button class="btn-collections" data-action="open-collections">📁 Collections</button>
     <button class="btn-collections" data-action="logout">Вийти</button>
   </div>
@@ -221,6 +246,27 @@ header{background:linear-gradient(135deg,#ff6b35,#f7931e);padding:0 24px;height:
     <div class="form-actions">
       <button class="btn-sm btn-sm-ghost" data-action="close" data-target="overlay-create">Скасувати</button>
       <button class="btn-sm btn-sm-accent" data-action="create-collection">Створити</button>
+    </div>
+  </div>
+</div>
+
+<!-- SWAGGER OVERLAY -->
+<div class="overlay hidden" id="overlay-swagger" data-action="overlay-bg">
+  <div class="create-dialog">
+    <h3>🔗 Колекція зі Swagger</h3>
+    <div class="form-field">
+      <label for="swagger-url">Посилання на Swagger</label>
+      <input type="url" id="swagger-url" maxlength="2000" inputmode="url" autocomplete="off" placeholder="https://api.example.com/docs"/>
+    </div>
+    <div class="form-field">
+      <label for="swagger-token">Токен (лише якщо Swagger закритий)</label>
+      <input type="password" id="swagger-token" maxlength="8000" autocomplete="new-password" placeholder="токен або X-Api-Key: значення"/>
+    </div>
+    <p class="hint">Токен використаємо один раз і не збережемо. У колекції буде змінна, яку ти заповниш у Postman.</p>
+    <div class="form-error" id="swagger-msg" role="alert"></div>
+    <div class="form-actions">
+      <button class="btn-sm btn-sm-ghost" data-action="close" data-target="overlay-swagger">Скасувати</button>
+      <button class="btn-sm btn-sm-accent btn-wait" id="btn-swagger" data-action="import-swagger">Створити колекцію</button>
     </div>
   </div>
 </div>
