@@ -24,10 +24,11 @@ async function callAI(prompt) {
   }
   if (process.env.GEMINI_API_KEY) {
     try {
-      const r = await axios.post(GEMINI_URL + '?key=' + process.env.GEMINI_API_KEY, {
+      // Key in a header, not the URL, so it never ends up in logs or error messages.
+      const r = await axios.post(GEMINI_URL, {
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: { maxOutputTokens: 700, temperature: 0.2 },
-      }, { timeout: 25000 });
+      }, { headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY, 'Content-Type': 'application/json' }, timeout: 25000 });
       return stripFences(r.data.candidates[0].content.parts[0].text);
     } catch (e) { console.warn('[generator] Gemini failed:', e.message); }
   }

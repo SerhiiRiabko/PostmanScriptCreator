@@ -43,11 +43,16 @@ function processItems(items, scriptMap) {
   }
 }
 
-function flattenRequests(items, result = []) {
+/* Walks Postman folders. Depth and count are capped so a hostile file
+   cannot blow the stack or memory. */
+function flattenRequests(items, { maxDepth = 30, maxItems = 2000 } = {}, result = [], depth = 0) {
+  if (!Array.isArray(items) || depth > maxDepth) return result;
   for (const item of items) {
-    if (item.item) {
-      flattenRequests(item.item, result);
-    } else if (item.request) {
+    if (result.length >= maxItems) break;
+    if (!item || typeof item !== 'object') continue;
+    if (Array.isArray(item.item)) {
+      flattenRequests(item.item, { maxDepth, maxItems }, result, depth + 1);
+    } else if (item.request && typeof item.request === 'object') {
       result.push(item);
     }
   }

@@ -120,6 +120,10 @@ header{background:linear-gradient(135deg,#ff6b35,#f7931e);padding:0 24px;height:
 .toast.error{border-color:var(--red);color:var(--red)}
 
 .hidden{display:none!important}
+
+/* user + logout */
+.header-right{display:flex;align-items:center;gap:10px}
+.user-name{color:#fff;font-size:0.85rem;opacity:.9}
 </style>
 </head>
 <body>
@@ -129,7 +133,11 @@ header{background:linear-gradient(135deg,#ff6b35,#f7931e);padding:0 24px;height:
     <span class="logo">📮</span>
     <h1>Postman Script Creator</h1>
   </div>
-  <button class="btn-collections" onclick="openCollections()">📁 Collections</button>
+  <div class="header-right">
+    <span class="user-name" id="user-name"></span>
+    <button class="btn-collections" data-action="open-collections">📁 Collections</button>
+    <button class="btn-collections" data-action="logout">Вийти</button>
+  </div>
 </header>
 
 <div class="workspace">
@@ -139,7 +147,7 @@ header{background:linear-gradient(135deg,#ff6b35,#f7931e);padding:0 24px;height:
       <span class="panel-num">1</span>
       <h2>URL / cURL</h2>
     </div>
-    <textarea id="input-url" placeholder="GET https://api.example.com/users/1&#10;&#10;або cURL:&#10;curl -X POST https://api.example.com/auth \&#10;  -H 'Content-Type: application/json' \&#10;  -d '{&quot;email&quot;:&quot;user@test.com&quot;}'"></textarea>
+    <textarea id="input-url" maxlength="20000" placeholder="GET https://api.example.com/users/1&#10;&#10;або cURL:&#10;curl -X POST https://api.example.com/auth \&#10;  -H 'Content-Type: application/json' \&#10;  -d '{&quot;email&quot;:&quot;user@test.com&quot;}'"></textarea>
   </div>
 
   <!-- Panel 2: Description -->
@@ -148,7 +156,7 @@ header{background:linear-gradient(135deg,#ff6b35,#f7931e);padding:0 24px;height:
       <span class="panel-num">2</span>
       <h2>Опис задачі</h2>
     </div>
-    <textarea id="input-desc" placeholder="Що перевіряємо:&#10;- Статус 200&#10;- Відповідь містить user.id (число)&#10;- email відповідає формату&#10;&#10;Вхідні дані:&#10;- userId = 1&#10;- токен у змінній {{token}}"></textarea>
+    <textarea id="input-desc" maxlength="5000" placeholder="Що перевіряємо:&#10;- Статус 200&#10;- Відповідь містить user.id (число)&#10;- email відповідає формату&#10;&#10;Вхідні дані:&#10;- userId = 1&#10;- токен у змінній {{token}}"></textarea>
   </div>
 
   <!-- Panel 3: Script output -->
@@ -159,348 +167,66 @@ header{background:linear-gradient(135deg,#ff6b35,#f7931e);padding:0 24px;height:
     </div>
     <textarea id="output-script" readonly placeholder="// Натисни ⚡ Script для генерації..."></textarea>
     <div class="panel-actions">
-      <button class="btn btn-gen" id="btn-generate" onclick="generateScript()">⚡ Script</button>
-      <button class="btn btn-save" id="btn-save" disabled onclick="openSaveDialog()">💾 Save</button>
+      <button class="btn btn-gen" id="btn-generate" data-action="generate">⚡ Script</button>
+      <button class="btn btn-save" id="btn-save" disabled data-action="open-save">💾 Save</button>
     </div>
   </div>
 </div>
 
 <!-- COLLECTIONS OVERLAY -->
-<div class="overlay hidden" id="overlay-collections" onclick="overlayClick(event,'overlay-collections')">
+<div class="overlay hidden" id="overlay-collections" data-action="overlay-bg">
   <div class="modal">
     <div class="modal-head">
       <h2 id="modal-title">📁 Collections</h2>
-      <div class="modal-head-actions" id="modal-head-actions">
-        <button class="btn-sm btn-sm-ghost" onclick="showCreateDialog()">+ Create</button>
-        <button class="btn-sm btn-sm-ghost" onclick="triggerImport()">+ Import</button>
-        <button class="btn-close" onclick="closeOverlay('overlay-collections')">✕</button>
-      </div>
+      <div class="modal-head-actions" id="modal-head-actions"></div>
     </div>
-    <div class="modal-body" id="modal-body">
-      <!-- filled by JS -->
-    </div>
+    <div class="modal-body" id="modal-body"></div>
   </div>
 </div>
 
 <!-- SAVE DIALOG OVERLAY -->
-<div class="overlay hidden" id="overlay-save" onclick="overlayClick(event,'overlay-save')">
+<div class="overlay hidden" id="overlay-save" data-action="overlay-bg">
   <div class="save-dialog">
     <h3>💾 Save Request</h3>
     <div class="form-field">
-      <label>Назва реквесту</label>
-      <input type="text" id="save-req-name" placeholder="e.g. Get user by ID"/>
+      <label for="save-req-name">Назва реквесту</label>
+      <input type="text" id="save-req-name" maxlength="200" placeholder="e.g. Get user by ID"/>
     </div>
     <div class="form-field">
-      <label>Колекція</label>
+      <label for="save-col-select">Колекція</label>
       <select id="save-col-select">
         <option value="__new__">+ Нова колекція...</option>
       </select>
     </div>
     <div class="form-field hidden" id="save-new-col-field">
-      <label>Назва нової колекції</label>
-      <input type="text" id="save-new-col-name" placeholder="My API Tests"/>
+      <label for="save-new-col-name">Назва нової колекції</label>
+      <input type="text" id="save-new-col-name" maxlength="200" placeholder="My API Tests"/>
     </div>
     <div class="form-actions">
-      <button class="btn-sm btn-sm-ghost" onclick="closeOverlay('overlay-save')">Скасувати</button>
-      <button class="btn-sm btn-sm-accent" onclick="saveRequest()">💾 Save</button>
+      <button class="btn-sm btn-sm-ghost" data-action="close" data-target="overlay-save">Скасувати</button>
+      <button class="btn-sm btn-sm-accent" data-action="save-request">💾 Save</button>
     </div>
   </div>
 </div>
 
 <!-- CREATE COLLECTION OVERLAY -->
-<div class="overlay hidden" id="overlay-create" onclick="overlayClick(event,'overlay-create')">
+<div class="overlay hidden" id="overlay-create" data-action="overlay-bg">
   <div class="create-dialog">
     <h3>+ Нова колекція</h3>
     <div class="form-field">
-      <label>Назва</label>
-      <input type="text" id="create-col-name" placeholder="My API Tests" onkeydown="if(event.key==='Enter')createCollection()"/>
+      <label for="create-col-name">Назва</label>
+      <input type="text" id="create-col-name" maxlength="200" placeholder="My API Tests"/>
     </div>
     <div class="form-actions">
-      <button class="btn-sm btn-sm-ghost" onclick="closeOverlay('overlay-create')">Скасувати</button>
-      <button class="btn-sm btn-sm-accent" onclick="createCollection()">Створити</button>
+      <button class="btn-sm btn-sm-ghost" data-action="close" data-target="overlay-create">Скасувати</button>
+      <button class="btn-sm btn-sm-accent" data-action="create-collection">Створити</button>
     </div>
   </div>
 </div>
 
-<input type="file" id="import-file" accept=".json" class="hidden" onchange="handleImport(event)"/>
+<input type="file" id="import-file" accept=".json,application/json" class="hidden"/>
 <div class="toast" id="toast"></div>
 
-<script>
-let collections = [];
-let currentDetailId = null;
-
-// ── API helpers ──
-async function api(method, path, body, isFile) {
-  const opts = { method };
-  if (isFile) { opts.body = body; }
-  else if (body) { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
-  const r = await fetch(path, opts);
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error || r.statusText);
-  return d;
-}
-
-// ── Toast ──
-function toast(msg, type = '') {
-  const el = document.getElementById('toast');
-  el.textContent = msg; el.className = 'toast ' + type;
-  void el.offsetWidth;
-  el.classList.add('show');
-  setTimeout(() => el.classList.remove('show'), 2800);
-}
-
-// ── Overlay helpers ──
-function closeOverlay(id) { document.getElementById(id).classList.add('hidden'); }
-function overlayClick(e, id) { if (e.target.id === id) closeOverlay(id); }
-
-// ── GENERATE SCRIPT ──
-async function generateScript() {
-  const input = document.getElementById('input-url').value.trim();
-  if (!input) { toast('Введи URL або cURL', 'error'); return; }
-  const desc  = document.getElementById('input-desc').value.trim();
-  const btn   = document.getElementById('btn-generate');
-  const out   = document.getElementById('output-script');
-  const saveBtn = document.getElementById('btn-save');
-
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span> Генеруємо...';
-  out.value = '// Генерую...';
-  saveBtn.disabled = true;
-
-  try {
-    const data = await api('POST', '/api/generate', { input, description: desc });
-    out.value = data.script;
-    saveBtn.disabled = false;
-    toast('✅ Скрипт готовий', 'success');
-  } catch (e) {
-    out.value = '// Помилка: ' + e.message;
-    toast('❌ ' + e.message, 'error');
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = '⚡ Script';
-  }
-}
-
-// ── SAVE DIALOG ──
-async function openSaveDialog() {
-  await loadCollections();
-  const sel = document.getElementById('save-col-select');
-  sel.innerHTML = '<option value="__new__">+ Нова колекція...</option>';
-  collections.forEach(c => {
-    const o = document.createElement('option');
-    o.value = c.id; o.textContent = c.name;
-    sel.appendChild(o);
-  });
-  if (collections.length > 0) sel.value = collections[0].id;
-  document.getElementById('save-new-col-field').classList.toggle('hidden', sel.value !== '__new__');
-  sel.onchange = () => document.getElementById('save-new-col-field').classList.toggle('hidden', sel.value !== '__new__');
-  document.getElementById('save-req-name').value = guessRequestName();
-  document.getElementById('overlay-save').classList.remove('hidden');
-  document.getElementById('save-req-name').focus();
-}
-
-function guessRequestName() {
-  const raw = document.getElementById('input-url').value.trim();
-  const m = raw.match(/(?:GET|POST|PUT|DELETE|PATCH|HEAD)\s+(https?:\/\/[^\s]+)/i);
-  const url = m ? m[1] : raw.split('\n')[0];
-  try {
-    const u = new URL(url.replace(/\{\{[^}]+\}\}/g, 'x'));
-    const parts = u.pathname.split('/').filter(Boolean);
-    return parts.length ? parts[parts.length - 1].replace(/-/g, ' ') : u.hostname;
-  } catch { return ''; }
-}
-
-async function saveRequest() {
-  const name    = document.getElementById('save-req-name').value.trim() || 'Request';
-  const selVal  = document.getElementById('save-col-select').value;
-  const input   = document.getElementById('input-url').value.trim();
-  const desc    = document.getElementById('input-desc').value.trim();
-  const script  = document.getElementById('output-script').value.trim();
-
-  try {
-    let colId = selVal;
-    if (selVal === '__new__') {
-      const newName = document.getElementById('save-new-col-name').value.trim() || 'My Collection';
-      const col = await api('POST', '/api/collections', { name: newName });
-      colId = col.id;
-    }
-    await api('POST', '/api/collections/' + colId + '/requests', { name, input, description: desc, script });
-    closeOverlay('overlay-save');
-    toast('✅ Збережено до колекції', 'success');
-    await loadCollections();
-  } catch (e) { toast('❌ ' + e.message, 'error'); }
-}
-
-// ── COLLECTIONS ──
-async function loadCollections() {
-  collections = await api('GET', '/api/collections');
-}
-
-async function openCollections() {
-  await loadCollections();
-  renderCollectionsList();
-  document.getElementById('overlay-collections').classList.remove('hidden');
-}
-
-function renderCollectionsList() {
-  document.getElementById('modal-title').textContent = '📁 Collections';
-  document.getElementById('modal-head-actions').innerHTML =
-    '<button class="btn-sm btn-sm-ghost" onclick="showCreateDialog()">+ Create</button>' +
-    '<button class="btn-sm btn-sm-ghost" onclick="triggerImport()">+ Import</button>' +
-    '<button class="btn-close" onclick="closeOverlay(\"overlay-collections\")">✕</button>';
-
-  const body = document.getElementById('modal-body');
-  if (!collections.length) {
-    body.innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>Немає колекцій.<br>Створи нову або імпортуй Postman JSON.</p></div>';
-    return;
-  }
-  body.innerHTML =
-    '<table class="col-table"><thead><tr>' +
-    '<th class="td-num">#</th><th>Назва</th><th class="td-count">Запитів</th><th></th>' +
-    '</tr></thead><tbody>' +
-    collections.map(c =>
-      '<tr onclick="openDetail(\'' + c.id + '\')">'+
-      '<td class="td-num">' + c.num + '</td>' +
-      '<td class="td-name">' + esc(c.name) + '</td>' +
-      '<td class="td-count">' + c.requestCount + '</td>' +
-      '<td class="td-actions"><button class="btn-sm btn-sm-danger" onclick="event.stopPropagation();deleteCollection(\'' + c.id + '\')">🗑</button></td>' +
-      '</tr>'
-    ).join('') +
-    '</tbody></table>';
-}
-
-async function deleteCollection(id) {
-  if (!confirm('Видалити колекцію?')) return;
-  await api('DELETE', '/api/collections/' + id);
-  await loadCollections();
-  renderCollectionsList();
-  toast('Видалено', '');
-}
-
-async function openDetail(id) {
-  currentDetailId = id;
-  const col = await api('GET', '/api/collections/' + id);
-  document.getElementById('modal-title').textContent = '← ' + col.name;
-  document.getElementById('modal-head-actions').innerHTML =
-    '<a href="/api/collections/' + id + '/export" download style="text-decoration:none">' +
-    '<button class="btn-sm btn-sm-ghost">⬇ Export JSON</button></a>' +
-    '<button class="btn-close" onclick="closeOverlay(\"overlay-collections\")">✕</button>';
-
-  const body = document.getElementById('modal-body');
-  const backBtn = '<div class="detail-back" onclick="openCollections()">← Всі колекції</div>';
-  const title   = '<div class="detail-title">' + esc(col.name) +
-    '<span style="font-size:.8rem;color:var(--text3);font-weight:400">' + col.requests.length + ' запитів</span></div>';
-
-  if (!col.requests.length) {
-    body.innerHTML = backBtn + title + '<div class="empty-state"><p>Немає запитів.</p></div>';
-    return;
-  }
-
-  const cards = col.requests.map(r => {
-    const method = parseMethod(r.input);
-    const url    = parseUrlDisplay(r.input);
-    return '<div class="request-card" id="card-' + r.id + '">' +
-      '<div class="request-card-head" onclick="toggleCard(\'' + r.id + '\')">'+
-      '<span class="req-method ' + method + '">' + method + '</span>' +
-      '<div style="flex:1;min-width:0"><div class="req-name">' + esc(r.name) + '</div>' +
-      '<div class="req-url">' + esc(url) + '</div></div>' +
-      '<span class="req-chevron" id="chev-' + r.id + '">▶</span>' +
-      '</div>' +
-      '<div class="request-card-body hidden" id="body-' + r.id + '">' +
-      (r.input ? '<div class="label-sm">Request</div><div class="code-block" id="code-req-' + r.id + '">' + esc(r.input) + '</div>' +
-        '<div class="copy-row"><button class="btn-sm btn-sm-ghost" onclick="copyText(\'' + r.id + '-req\')">📋 Copy Request</button></div>' : '') +
-      (r.script ? '<div class="label-sm" style="margin-top:12px">Script</div><div class="code-block" id="code-scr-' + r.id + '">' + esc(r.script) + '</div>' +
-        '<div class="copy-row"><button class="btn-sm btn-sm-ghost" onclick="copyText(\'' + r.id + '-scr\')">📋 Copy Script</button>' +
-        '<button class="btn-sm btn-sm-danger" onclick="deleteRequest(\'' + id + '\',\'' + r.id + '\')" style="margin-left:auto">🗑 Delete</button></div>' : '') +
-      '</div></div>';
-  }).join('');
-
-  body.innerHTML = backBtn + title + cards;
-}
-
-function toggleCard(id) {
-  document.getElementById('body-' + id).classList.toggle('hidden');
-  document.getElementById('chev-' + id).classList.toggle('open');
-}
-
-function copyText(key) {
-  const parts = key.split('-');
-  const reqId = parts[0];
-  const type  = parts[1];
-  const el = document.getElementById('code-' + (type === 'req' ? 'req' : 'scr') + '-' + reqId);
-  if (!el) return;
-  navigator.clipboard.writeText(el.textContent).then(() => toast('✅ Скопійовано', 'success'));
-}
-
-async function deleteRequest(colId, reqId) {
-  if (!confirm('Видалити запит?')) return;
-  await api('DELETE', '/api/collections/' + colId + '/requests/' + reqId);
-  toast('Видалено', '');
-  openDetail(colId);
-}
-
-// ── CREATE COLLECTION ──
-function showCreateDialog() {
-  document.getElementById('create-col-name').value = '';
-  document.getElementById('overlay-create').classList.remove('hidden');
-  setTimeout(() => document.getElementById('create-col-name').focus(), 50);
-}
-async function createCollection() {
-  const name = document.getElementById('create-col-name').value.trim();
-  if (!name) return;
-  await api('POST', '/api/collections', { name });
-  closeOverlay('overlay-create');
-  toast('✅ Колекцію створено', 'success');
-  await loadCollections();
-  renderCollectionsList();
-}
-
-// ── IMPORT ──
-function triggerImport() { document.getElementById('import-file').click(); }
-async function handleImport(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  e.target.value = '';
-  const name = prompt('Назва колекції (залиш порожнім = з файлу):', file.name.replace('.json',''));
-  const fd = new FormData();
-  fd.append('file', file);
-  if (name) fd.append('name', name);
-  try {
-    const col = await api('POST', '/api/collections', fd, true);
-    toast('✅ Імпортовано: ' + col.name + ' (' + col.requests.length + ' запитів)', 'success');
-    await loadCollections();
-    renderCollectionsList();
-  } catch (ex) { toast('❌ ' + ex.message, 'error'); }
-}
-
-// ── UTILS ──
-function parseMethod(input) {
-  if (!input) return 'OTHER';
-  if (input.toLowerCase().startsWith('curl')) return 'POST';
-  const m = input.match(/^(GET|POST|PUT|DELETE|PATCH|HEAD)/i);
-  return m ? m[1].toUpperCase() : 'OTHER';
-}
-function parseUrlDisplay(input) {
-  if (!input) return '';
-  if (input.toLowerCase().startsWith('curl')) {
-    const m = input.match(/https?:\/\/[^\s'\"]+/);
-    return m ? m[0] : input.split('\n')[0];
-  }
-  return input.replace(/^(GET|POST|PUT|DELETE|PATCH|HEAD)\s+/i, '').split('\n')[0];
-}
-function esc(s) {
-  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-// Keyboard shortcuts
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') {
-    ['overlay-collections','overlay-save','overlay-create'].forEach(id => {
-      if (!document.getElementById(id).classList.contains('hidden')) closeOverlay(id);
-    });
-  }
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') generateScript();
-});
-</script>
+<script src="app.js"></script>
 </body>
 </html>
